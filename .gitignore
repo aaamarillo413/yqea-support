@@ -1,0 +1,7 @@
+.env
+.env.*
+*.csv
+*.xlsx
+*.zip
+copia-*.json
+seed-privat.sql
