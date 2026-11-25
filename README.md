@@ -16,7 +16,7 @@ La interfície està escrita en HTML, CSS i JavaScript. Supabase allotja Postgre
 3. `database/catalogs.sql` instal·la els catàlegs comuns.
 4. `database/queries.sql` inclou consultes d’inventari.
 
-Aplica els tres primers fitxers en una transacció única en desplegaments nous. Configura Auth abans de donar accés a l’aplicació. Consulta el manual d’administració per restaurar identificadors i còpies.
+En un projecte nou, concatena els tres primers fitxers per ordre. Elimina els delimitadors interns `begin;` i `commit;` i conserva un únic parell als extrems abans d’executar el conjunt amb el SQL Editor. Configura Auth abans de donar accés a l’aplicació. Consulta el manual d’administració per restaurar identificadors i còpies.
 
 ## Dependències de navegador
 
