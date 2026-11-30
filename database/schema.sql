@@ -173,4 +173,11 @@ create index incidencies_equip_idx on public.incidencies(dispositiu_id,estat);
 create index incidencies_responsable_idx on public.incidencies(grup_id,responsable);
 create index millores_equip_idx on public.millores(dispositiu_id,estat);
 create index fotografies_equip_idx on public.fotografies(dispositiu_id);
+-- Índices de soporte para todas las claves foráneas usadas por el inventario.
+create index if not exists components_categoria_idx on public.components(categoria_id);
+create index if not exists dispositius_creat_per_idx on public.dispositius(creat_per);
+create index if not exists dispositius_modificat_per_idx on public.dispositius(modificat_per);
+create index if not exists fotografies_responsable_idx on public.fotografies(responsable);
+create index if not exists incidencies_dispositiu_grup_fk_idx on public.incidencies(dispositiu_id,grup_id);
+create index if not exists revisions_responsable_idx on public.revisions(responsable);
 commit;
