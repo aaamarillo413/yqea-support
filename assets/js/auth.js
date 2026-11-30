@@ -14,8 +14,7 @@ export function login(next='') {
   const recover=params.get('mode')==='recupera';
   if(recover) return layout('Recupera l’accés',[form([email],{},async values=>{
     const url=new URL('./?mode=restableix',location.href);
-    const {error}=await db.auth.resetPasswordForEmail(values.email,{redirectTo:url.href});
-    if(error && error.code==='over_email_send_rate_limit') throw error;
+    await result(db.auth.resetPasswordForEmail(values.email,{redirectTo:url.href}));
     toast('Si el compte és vàlid i el correu està configurat, rebràs un missatge per continuar.');
   },'Envia l’enllaç'),link('Torna a l’inici de sessió','./')]);
   return layout('Inici de sessió',[form([email,password],{},async values=>{
