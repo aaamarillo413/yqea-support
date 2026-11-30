@@ -1,5 +1,5 @@
 import {node,title,button,card,table,download,loadLibrary,logo,date,today,toast,errorText} from './ui.js';
-const deviceColumns=['Codi YQEA','Tipus','Marca','Model','Estat','Ubicació','Grup','SACE','Ús recomanat'];
+const deviceColumns=['Codi YQEA','Tipus','Marca','Model','Estat','Ubicació','Grup','SACE','Verificació SACE','Ús recomanat'];
 const reports={
   inventari:'Inventari complet',pendent:'Equips pendents de revisió',operatiu:'Equips operatius',avaries:'Equips avariats o en revisió',
   obsolet:'Equips obsolets',ubicacio:'Distribució per ubicació',tipus:'Distribució per tipus',us:'Distribució per ús recomanat',
@@ -17,19 +17,24 @@ function summarize(rows,value){
 }
 function dataFor(s,devices,name){
   const ids=new Set(devices.map(d=>d.id));
+  const reviewed=new Set(s.records.revisions.map(r=>r.dispositiu_id));
   const equip=d=>d.codi;
   const filters={
-    pendent:d=>d.estat==='Pendent de revisar',operatiu:d=>d.estat==='Operatiu',avaries:d=>['Requereix revisió','En reparació'].includes(d.estat),
+    pendent:d=>!reviewed.has(d.id),operatiu:d=>d.estat==='Operatiu',avaries:d=>['Requereix revisió','En reparació'].includes(d.estat),
     obsolet:d=>d.estat==='Obsolet',sace:d=>!d.sace,
     incidencies:d=>s.records.incidencies.some(r=>r.dispositiu_id===d.id&&r.estat!=='Resolta'),
     millores:d=>s.records.millores.some(r=>r.dispositiu_id===d.id&&r.estat==='Proposada')
   };
   if(name==='revisions')return [['Equip','Data','Comprovació','Resultat','Responsable'],s.records.revisions.filter(r=>ids.has(r.dispositiu_id)).map(r=>[s.devices.find(d=>d.id===r.dispositiu_id)?.codi,date(r.data),r.comprovacio,r.resultat,s.person(r.responsable)])];
-  if(name==='progres')return [['Indicador','Total'],[['Dispositius',devices.length],['Amb revisió registrada',devices.filter(d=>s.records.revisions.some(r=>r.dispositiu_id===d.id)).length],['Pendents',devices.filter(filters.pendent).length]]];
+  if(name==='progres')return [['Indicador','Total'],[['Dispositius',devices.length],['Amb revisió registrada',devices.filter(d=>reviewed.has(d.id)).length],['Sense revisió registrada',devices.filter(filters.pendent).length]]];
   if(name==='components')return [['Component','Total'],summarize(s.records.components.filter(r=>ids.has(r.dispositiu_id)),r=>s.categoryName(r.categoria_id))];
   const distribution={ubicacio:['Ubicació',d=>s.placeName(d.ubicacio_id)??'Pendent de completar'],tipus:['Tipus',d=>s.typeName(d.tipus_id)],us:['Ús recomanat',d=>d.us_recomanat??'Pendent de completar']};
   if(distribution[name])return [[distribution[name][0],'Total'],summarize(devices,distribution[name][1])];
-  return [deviceColumns,devices.filter(filters[name]??(()=>true)).map(d=>[equip(d),s.typeName(d.tipus_id),d.marca,d.model,d.estat,s.placeName(d.ubicacio_id),s.groupName(d.grup_id),d.sace,d.us_recomanat])];
+  return [deviceColumns,devices.filter(filters[name]??(()=>true)).map(d=>[
+    equip(d),s.typeName(d.tipus_id),d.marca,d.model,d.estat,s.placeName(d.ubicacio_id),s.groupName(d.grup_id),d.sace,
+    !d.sace?'Sense SACE':/\bfictici\b/i.test(d.observacions??'')?'Demostració':'No consta la verificació',
+    d.us_recomanat
+  ])];
 }
 async function exportPdf(heading,filter,columns,rows){
   const {jsPDF}=await loadLibrary('jspdf','jspdf.js');

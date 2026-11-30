@@ -28,7 +28,8 @@ export const button = (text,handler,klass) => node('button',{type:'button',class
 export const link = (text,href,klass) => node('a',{href,class:klass},text);
 export const empty = text => node('p',{class:'buit'},text || 'No hi ha registres.');
 export const show = value => typeof value === 'boolean' ? (value ? 'Sí' : 'No') : value ?? falta;
-export const date = value => value ? new Intl.DateTimeFormat('ca-ES',{dateStyle:'short',...(value.includes('T')?{timeStyle:'short'}:{})}).format(new Date(value)) : '—';
+export const date = value => value ? new Intl.DateTimeFormat('ca-ES',value.includes('T')
+  ?{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Madrid'}:{dateStyle:'short',timeZone:'UTC'}).format(new Date(value)) : '—';
 export const today = () => new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Madrid'}).format(new Date());
 export const normal = value => String(value ?? '').toLocaleLowerCase('ca').normalize('NFD').replace(/\p{Diacritic}/gu,'');
 export function badge(status) {
@@ -50,7 +51,7 @@ export function select(name,options,value,placeholder,required=false) {
   el.value = value ?? (placeholder == null ? items[0]?.[0] ?? '' : '');
   return el;
 }
-export function field({name,label,kind='text',options,required=false,max=200,min,step,accept,placeholder},value) {
+export function field({name,label,kind='text',options,required=false,max=200,min,step,accept,placeholder,disabledOptions=[],describedBy},value) {
   let input;
   if (options) input = select(name,options,value,placeholder ?? (required ? 'Selecciona una opció' : falta),required);
   else if (kind === 'textarea') {
@@ -60,18 +61,26 @@ export function field({name,label,kind='text',options,required=false,max=200,min
     input = node('input',{name,type:kind,accept,required,maxlength:max,min,step,placeholder});
     if (value != null) input.value = value;
   }
+  if(options)for(const option of input.options)option.disabled=disabledOptions.includes(option.value);
+  if(describedBy)input.setAttribute('aria-describedby',describedBy);
   return node('label',{},label,input);
 }
 export function errorText(error) {
   const info = String(error?.message ?? '');
-  if (info.startsWith('Cal registrar') || info.startsWith('La identitat') || info.startsWith('La comprovació')) return info;
+  if (error?.publicMessage) return error.publicMessage;
+  if (info.startsWith('Cal registrar una revisió')) return 'Registra una revisió amb el resultat «Correcte» abans de marcar el dispositiu com a Operatiu.';
+  if (info.startsWith('La identitat') || info.startsWith('La comprovació')) return info;
+  if (error?.code === '23505' && info.includes('"dispositius_sace_idx"')) return 'Aquest SACE ja està assignat a un altre dispositiu. Comprova l’identificador de l’etiqueta física.';
+  if (error?.code === '23505' && info.includes('"dispositius_serie_idx"')) return 'Ja hi ha un dispositiu amb aquesta marca i aquest número de sèrie.';
   if (error?.code === '23505') return 'Ja existeix un registre amb aquest identificador o valor únic.';
-  if (error?.code === '23514' || error?.code === '23503' || error?.code === '22003') return 'Revisa els valors i els camps obligatoris del formulari.';
+  if (error?.code === '23503') return 'Una de les opcions seleccionades ja no està disponible o no pertany al grup. Recarrega la fitxa i revisa la selecció.';
+  if (error?.code === '22003') return 'Un dels valors numèrics és fora del rang permès.';
+  if (error?.code === '23514') return 'Revisa que els valors compleixin els requisits del formulari.';
+  if (error?.code === 'PGRST116') return 'No s’ha pogut confirmar el canvi. Recarrega la fitxa i comprova si s’ha desat abans de tornar-ho a provar.';
   if (error?.code === '42501') return 'El teu compte no té permís per fer aquesta acció.';
   if (error?.code === 'invalid_credentials') return 'El correu electrònic o la contrasenya són incorrectes.';
   if (error?.code === 'over_email_send_rate_limit') return 'S’ha arribat al límit d’enviaments. Torna-ho a provar més tard.';
   if (error?.code === 'weak_password') return 'Tria una contrasenya més llarga i segura.';
-  if (error?.publicMessage) return error.publicMessage;
   return 'No s’ha pogut completar l’operació. Comprova la connexió i torna-ho a provar.';
 }
 let toastTimer;
@@ -96,6 +105,11 @@ export function form(fields,values,onSave,submit='Desa els canvis',extra=null) {
         const value = typeof raw === 'string' && f.kind !== 'password' ? raw.trim() || null : raw;
         return [f.name,value != null && f.kind === 'number' ? Number(value) : value];
       }));
+      const missing=fields.find(f=>f.required&&(result[f.name]==null||(f.kind==='file'&&!result[f.name].size)));
+      if(missing){
+        formElement.elements[missing.name]?.focus();
+        throw {publicMessage:'Completa el camp «'+missing.label+'».'};
+      }
       await onSave(result);
     } catch(error) { feedback.textContent=errorText(error); }
     finally { submitButton.disabled=false; }

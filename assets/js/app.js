@@ -218,6 +218,13 @@ async function render(){
 }
 
 applyTheme();
+document.querySelector('.skip')?.addEventListener('click',event=>{
+  const main=document.querySelector('#contingut');
+  if(!main)return;
+  event.preventDefault();
+  main.tabIndex=-1;
+  main.focus();
+});
 window.addEventListener('hashchange',render);
 db.auth.onAuthStateChange((event,next)=>{
   const previous=session?.user?.id;

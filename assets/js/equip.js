@@ -10,6 +10,8 @@ const equipLink=(id,tab='general')=>'#equip/'+id+'/'+tab;
 const family=(d,s)=>s.tipus.find(x=>x.id===d.tipus_id)?.familia;
 const entry=(rows,key,text)=>rows.map(row=>[row[key],row[text]]);
 const active=(s,d)=>Boolean(d&&s.canWrite(d.grup_id)&&!d.arxivat_el);
+const operatiu='Operatiu';
+const revisioNecessaria='Per marcar el dispositiu com a Operatiu, registra una revisió amb el resultat «Correcte» després de comprovar que funciona.';
 export const tableNames={dispositius:'Dispositiu',components:'Component',caracteristiques_xarxa:'Característiques de xarxa',incidencies:'Incidència',millores:'Millora',revisions:'Revisió',fotografies:'Fotografia'};
 const general=[
   text('sace','Identificador SACE',64),text('marca','Marca',100),text('model','Model',120),text('serie','Número de sèrie',120),
@@ -22,21 +24,32 @@ const network=[
   text('wifi','Estàndards Wi-Fi'),text('bandes','Bandes sense fil'),text('firmware','Versió del microprogramari')
 ];
 
-export function editEquip(s,d) {
+export function editEquip(s,d,draft=d,hasCorrectReview=d&&s.records.revisions.some(r=>r.dispositiu_id===d.id&&r.resultat==='Correcte')) {
   const groups=s.grups.filter(g=>s.canWrite(g.id));
   if(!groups.length) return;
-  const values=d??{grup_id:groups[0].id,tipus_id:s.tipus[0]?.id,estat:estats[0]};
+  const values=draft??{grup_id:groups[0].id,tipus_id:s.tipus[0]?.id,estat:estats[0]};
+  const canSelectOperatiu=hasCorrectReview||d?.estat===operatiu;
   function render(v,preserveFocus) {
     const fields=[
       ...(!d?[pick('grup_id','Grup',entry(groups,'id','nom'),true),pick('tipus_id','Tipus',entry(s.tipus,'id','nom'),true)]:[]),
       pick('ubicacio_id','Ubicació',entry(s.ubicacions.filter(u=>u.grup_id===v.grup_id),'id','nom')),
-      ...general,...(family(v,s)==='ordinador'?[text('sistema_operatiu','Sistema operatiu')]:[])
+      ...general.map(f=>f.name==='estat'&&!canSelectOperatiu
+        ? {...f,disabledOptions:[operatiu],describedBy:'ajuda-estat'} : f),
+      ...(family(v,s)==='ordinador'?[text('sistema_operatiu','Sistema operatiu')]:[])
     ];
+    const help=canSelectOperatiu?null:node('div',{class:'pila'},
+      node('p',{id:'ajuda-estat',class:'muted'},!d?'Crea el dispositiu i registra una revisió correcta per poder marcar-lo com a Operatiu.'
+        : d.arxivat_el?'Restaura el dispositiu abans de registrar-hi una revisió. '+revisioNecessaria:revisioNecessaria),
+      active(s,d)?button('Registra una revisió',()=>{
+        const pending=Object.fromEntries(new FormData(element));
+        const resume=correct=>editEquip(s,d,pending,correct||hasCorrectReview);
+        editRecord('revisions',s,d,null,{back:()=>resume(false),saved:resume});
+      }):null);
     const element=form(fields,v,async values=>{
       const saved=await save('dispositius',values,d?.id);
       closeDialog();toast('Dispositiu desat.');
       await s.reload(equipLink(saved.id));
-    },d?'Desa els canvis':'Crea el dispositiu');
+    },d?'Desa els canvis':'Crea el dispositiu',help);
     if(!d)element.addEventListener('change',event=>{
       if(!['grup_id','tipus_id'].includes(event.target.name))return;
       const draft=Object.fromEntries(new FormData(element));
@@ -71,7 +84,7 @@ function changeNetwork(s,d,record) {
 const configurations={
   components:{label:'Components',one:'Component',heads:['Component','Marca i model','Especificació','Capacitat'],
     fields:s=>[pick('categoria_id','Categoria',entry(s.categories,'id','nom'),true),text('marca','Marca',100),text('model','Model',120),
-      long('especificacio','Especificació',false,1500),number('capacitat_gb','Capacitat en GB',9999999999,.01),long('observacions','Observacions')],
+      long('especificacio','Especificació',false,1500),{...number('capacitat_gb','Capacitat en GB',9999999999.99,.01),min:.01},long('observacions','Observacions')],
     cells:(r,s)=>[s.categoryName(r.categoria_id),[r.marca,r.model].filter(Boolean).join(' / ')||falta,r.especificacio??falta,r.capacitat_gb==null?'—':r.capacitat_gb+' GB']},
   incidencies:{label:'Incidències',one:'Incidència',heads:['Títol','Prioritat','Estat','Responsable','Data'],
     fields:(s,d)=>[text('titol','Títol',160),long('descripcio','Descripció',true),pick('prioritat','Prioritat',prioritats,true),pick('estat','Estat',estatsIncidencia,true),
@@ -89,18 +102,33 @@ const configurations={
       long('funcionament','Prova de funcionament',false,1500),pick('restabliment','Restabliment de fàbrica',['Fet','Pendent','No aplicable'])]:[])],
     cells:(r,s)=>[date(r.data),r.comprovacio,badge(r.resultat),s.person(r.responsable)],appendOnly:true}
 };
-function editRecord(section,s,d,row) {
+function editRecord(section,s,d,row,returnToEdit=null) {
   const config=configurations[section];
   const fields=config.fields(s,d).map(f=>f.name==='titol'?{...f,required:true}:f);
+  const isRevision=section==='revisions';
+  const extra=isRevision?node('div',{class:'pila'},
+    node('p',{class:'muted'},'Registra el resultat de les proves fetes al dispositiu.'),
+    returnToEdit?button('Torna a l’edició del dispositiu',returnToEdit.back):null):null;
   const edit=form(fields,row??{data:today(),...config.defaults},async values=>{
+    if(section==='incidencies'&&values.estat==='Resolta'&&!values.resolucio){
+      throw {publicMessage:'Descriu la resolució abans de marcar la incidència com a Resolta.'};
+    }
     if(!row) {
       values.dispositiu_id=d.id;
       if(section==='incidencies')values.grup_id=d.grup_id;
     }
-    await save(section,values,row?.id);
-    closeDialog();await s.reload();toast(config.one+' desada.');
-  },row?'Desa els canvis':'Afegeix el registre');
-  modal(row?'Edita el registre':config.one,edit);
+    const saved=await save(section,values,row?.id);
+    if(returnToEdit){
+      s.records.revisions.unshift({...values,id:saved.id,responsable:s.userId});
+      await s.reload();
+      toast('Revisió desada. Desa els canvis del dispositiu quan acabis.');
+      returnToEdit.saved(values.resultat==='Correcte');
+      return;
+    }
+    closeDialog();await s.reload();
+    toast(isRevision?'Revisió desada.':config.one+(section==='components'?' desat.':' desada.'));
+  },row?'Desa els canvis':isRevision?'Desa la revisió':'Afegeix el registre',extra);
+  modal(row?'Edita el registre':isRevision?'Registra una revisió · '+d.codi:config.one,edit);
 }
 function recordTable(section,s,rows,d) {
   const config=configurations[section];
@@ -223,7 +251,8 @@ export async function devicePage(s,d,tab='general'){
   else if(tab==='qr') section=await labels(s,[d]);
   else {
     const last=s.records.revisions.find(r=>r.dispositiu_id===d.id);
-    section=card('Informació general',details([
+    section=card('Informació general',active(s,d)&&!s.records.revisions.some(r=>r.dispositiu_id===d.id&&r.resultat==='Correcte')
+      ?node('div',{class:'pila'},node('p',{class:'muted'},revisioNecessaria),node('div',{class:'files'},button('Registra una revisió',()=>editRecord('revisions',s,d)))):null,details([
       ['Identificador YQEA',d.codi],['Identificador únic',d.id],['Tipus',s.typeName(d.tipus_id)],['Estat',badge(d.estat)],['SACE',d.sace],['Marca',d.marca],['Model',d.model],
       ['Número de sèrie',d.serie],['Ubicació',s.placeName(d.ubicacio_id)],['Grup',group?.nom],['Ús recomanat',d.us_recomanat],['Justificació',d.justificacio],
       ['Estat físic',d.estat_fisic],['Observacions',d.observacions],['Registrat',date(d.creat)],['Registrat per',s.person(d.creat_per)],['Última revisió',last?date(last.data):falta],
