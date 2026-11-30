@@ -1,9 +1,9 @@
 import {db,result,all} from './data.js';
-import {login,passwordSetup,expired,failure} from './auth.js';
-import {node,title,card,button,link,empty,show,date,badge,details,table,field,logo,estats,normal,toast,errorText,localGet,localSet} from './ui.js';
-import {devicePage,editEquip,recordsPage,auditTable} from './equip.js';
-import {labels} from './labels.js';
-import {reportsPage} from './reports.js';
+import {login,passwordSetup,expired,failure} from './auth.js?v=20261130-2';
+import {node,title,card,button,link,empty,show,date,badge,details,table,field,logo,estats,normal,toast,errorText,localGet,localSet} from './ui.js?v=20261130-2';
+import {devicePage,editEquip,recordsPage,auditTable} from './equip.js?v=20261130-2';
+import {labels} from './labels.js?v=20261130-2';
+import {reportsPage} from './reports.js?v=20261130-2';
 
 const app=document.querySelector('#app');
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

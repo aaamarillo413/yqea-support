@@ -1,6 +1,6 @@
 import {all,save,bucket,result,db} from './data.js';
-import {node,title,card,button,link,empty,show,date,badge,table,details,field,form,modal,closeDialog,toast,confirmAction,estats,usos,prioritats,estatsIncidencia,estatsMillora,resultats,categoriesFoto,falta,today} from './ui.js';
-import {labels} from './labels.js';
+import {node,title,card,button,link,empty,show,date,badge,table,details,field,form,modal,closeDialog,toast,confirmAction,estats,usos,prioritats,estatsIncidencia,estatsMillora,resultats,categoriesFoto,falta,today} from './ui.js?v=20261130-2';
+import {labels} from './labels.js?v=20261130-2';
 
 const text=(name,label,max=200)=>({name,label,max});
 const long=(name,label,required=false,max=4000)=>({name,label,kind:'textarea',max,required});

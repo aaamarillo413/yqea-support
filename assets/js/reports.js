@@ -1,4 +1,4 @@
-import {node,title,button,card,table,download,loadLibrary,logo,date,today,toast,errorText} from './ui.js';
+import {node,title,button,card,table,download,loadLibrary,logo,date,today,toast,errorText} from './ui.js?v=20261130-2';
 const deviceColumns=['Codi YQEA','Tipus','Marca','Model','Estat','Ubicació','Grup','SACE','Verificació SACE','Ús recomanat'];
 const reports={
   inventari:'Inventari complet',pendent:'Equips pendents de revisió',operatiu:'Equips operatius',avaries:'Equips avariats o en revisió',

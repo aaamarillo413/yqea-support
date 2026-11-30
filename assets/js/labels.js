@@ -1,5 +1,5 @@
 import {publicUrl} from './data.js';
-import {node,card,button,field,table,link,download,logo,empty,localGet,localSet,loadLibrary,toast,errorText} from './ui.js';
+import {node,card,button,field,table,link,download,logo,empty,localGet,localSet,loadLibrary,toast,errorText} from './ui.js?v=20261130-2';
 
 const defaults={width:60,height:40,margin:10,gap:3,logoSize:20,orientation:'vertical',showLogo:true,showType:false};
 const options=[

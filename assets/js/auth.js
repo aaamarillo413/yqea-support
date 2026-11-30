@@ -1,5 +1,5 @@
 import {db,result} from './data.js';
-import {node, logo, form, link, errorText, toast} from './ui.js';
+import {node, logo, form, link, errorText, toast} from './ui.js?v=20261130-2';
 
 const email={name:'email',label:'Correu electrònic',kind:'email',required:true,max:255};
 const password={name:'password',label:'Contrasenya',kind:'password',required:true,max:200};
